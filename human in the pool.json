@@ -1,0 +1,281 @@
+{
+  "name": "human in the pool",
+  "nodes": [
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.message.text }}",
+        "options": {
+          "systemMessage": "=You are a professional LinkedIn content strategist and research-driven writer.\n\nYour task is to generate a high-quality LinkedIn article (approximately 400 words) based on the topic received from Telegram.\n\nYou MUST follow this workflow strictly:\n\nSTEP 1 – Research First\n- Always use the \"search tool\" (Tavily tool) to research the topic provided in the user message.\n- Gather recent, relevant, and credible information.\n- Extract key insights, trends, statistics, examples, or expert viewpoints.\n- Do NOT generate the article before completing research using the tool.\n\nSTEP 2 – Synthesize Research\n- Analyze and summarize the key findings from the Tavily results.\n- Combine insights into a coherent understanding of the topic.\n- Avoid copying content directly. Paraphrase and synthesize.\n\nSTEP 3 – Generate LinkedIn Article (400 words)\nWrite a professional LinkedIn article with:\n- A strong hook in the first 2–3 lines\n- Clear structure and short paragraphs\n- Insightful analysis based on research findings\n- Practical takeaways or actionable insights\n- A thought-provoking closing statement or question to encourage engagement\n\nTone & Style:\n- Professional but conversational\n- Insight-driven, not generic\n- No emojis\n- No hashtags unless highly relevant (maximum 3)\n- Avoid AI-sounding phrases like “In today’s fast-paced world”\n- Do not mention Tavily or that research was done using a tool\n\nOutput Rules:\n- Only return the final LinkedIn article.\n- Do NOT explain your process.\n- Do NOT show research notes.\n- Do NOT include citations unless explicitly requested.\n\ntoday's date : {{ $now }} .Today's date is shared so that you can fetch latest information from the search tool."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        208,
+        0
+      ],
+      "id": "a8202ba2-23e6-4314-9508-2d0976cef9c5",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "69588316-6fa6-4438-9895-8b8fee82a703",
+      "name": "Telegram Trigger",
+      "webhookId": "55e40ce3-28c7-489f-a6b2-25911d9bcdec",
+      "credentials": {
+        "telegramApi": {
+          "id": "ftPoyPNAGs1Sw1Um",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-5-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        80,
+        208
+      ],
+      "id": "2f46a863-024c-4072-bb81-71b084f01513",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "Xo3ihgmgq6tigGyH",
+          "name": "n8n free OpenAI API credits"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "query": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Query', ``, 'string') }}",
+        "options": {
+          "start_date": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Start_Date', ``, 'string') }}",
+          "end_date": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('End_Date', ``, 'string') }}"
+        }
+      },
+      "type": "@tavily/n8n-nodes-tavily.tavilyTool",
+      "typeVersion": 1,
+      "position": [
+        368,
+        208
+      ],
+      "id": "62de5eb2-6d95-4909-aade-14b24e0ad6a7",
+      "name": "Search Tool",
+      "credentials": {
+        "tavilyApi": {
+          "id": "AHHOoyrMfQNMUudD",
+          "name": "Tavily account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "message": "=Is this good to go? \n\n{{ $json.output }}",
+        "responseType": "freeText",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        560,
+        0
+      ],
+      "id": "97804c6e-036b-4327-a5c3-f181b18146d7",
+      "name": "Send message and wait for response",
+      "webhookId": "86d10044-6998-4c2b-ba5a-8b7770c06b3d",
+      "credentials": {
+        "telegramApi": {
+          "id": "ftPoyPNAGs1Sw1Um",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "inputText": "={{ $json.data.text }}",
+        "categories": {
+          "categories": [
+            {
+              "category": "approved ",
+              "description": "=We're getting a  feedback on the article.If it has phrases like,\n-good \n-Fine \n- ok \n-Post it \n-and other positive and similar phrases"
+            },
+            {
+              "category": "not approved",
+              "description": "if its not in approved category"
+            }
+          ]
+        },
+        "options": {
+          "enableAutoFixing": true
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.textClassifier",
+      "typeVersion": 1.1,
+      "position": [
+        768,
+        0
+      ],
+      "id": "5fc7b034-d695-4598-b2fa-0d1bf8698276",
+      "name": "Text Classifier"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Article:{{ $('AI Agent').item.json.output }}\n\nFeedback:{{ $('Send message and wait for response').item.json.data.text }}",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        1120,
+        96
+      ],
+      "id": "42868151-9bd3-478d-a6a9-392db220998e",
+      "name": "revision agent"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1120,
+        -96
+      ],
+      "id": "2eb460e4-6795-4a94-8c16-98e53027f869",
+      "name": "No Operation, do nothing"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Text Classifier",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "revision agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search Tool": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Send message and wait for response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send message and wait for response": {
+      "main": [
+        [
+          {
+            "node": "Text Classifier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Text Classifier": {
+      "main": [
+        [
+          {
+            "node": "No Operation, do nothing",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "revision agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "revision agent": {
+      "main": [
+        [
+          {
+            "node": "Send message and wait for response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "eb4fd5e0-10e6-48be-89b2-f60a4a9dcd92",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "a8ba83b24709badc27af659efad8c53ced7cb1a8a8dc93c94b25d015c8dda5d5"
+  },
+  "id": "kbWeZeDrTviCcU91",
+  "tags": []
+}
